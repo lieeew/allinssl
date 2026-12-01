@@ -966,38 +966,10 @@ func Apply(cfg map[string]any, logger *public.Logger) (map[string]any, error) {
 			}),
 		)
 	} else {
-		start := time.Now()
-		if ignoreCheck {
-			err = client.Challenge.SetDNS01Provider(provider,
-				dns01.AddRecursiveNameservers(NameServers),
-				dns01.WrapPreCheck(func(domain, fqdn, value string, check dns01.PreCheckFunc) (bool, error) {
-					ok, err := check(fqdn, value)
-					elapsed := time.Since(start)
-					if err != nil {
-						log.Printf("[WARN] DNS precheck error for %s: %v", fqdn, err)
-						if elapsed >= maxWait {
-							log.Printf("[WARN] Precheck error but forcing continue due to timeout for %s", fqdn)
-							return true, nil
-						}
-						return false, nil
-					}
-					if ok {
-						log.Printf("[OK] TXT record for %s is present.", fqdn)
-						return true, nil
-					}
-					if elapsed >= maxWait {
-						log.Printf("[WARN] TXT record for %s not found after %v, forcing continue.", fqdn, elapsed)
-						return true, nil
-					}
-					log.Printf("[INFO] TXT record for %s not yet found, waiting... elapsed %v", fqdn, elapsed)
-					return false, nil
-				}),
-			)
-		} else {
-			err = client.Challenge.SetDNS01Provider(provider,
-				dns01.AddRecursiveNameservers(NameServers),
-			)
-		}
+		err = client.Challenge.SetDNS01Provider(provider,
+			dns01.AddRecursiveNameservers(NameServers),
+			dns01.WrapPreCheck(dnsPropagationPreCheck(NameServers, ignoreCheck, maxWait)),
+		)
 	}
 	if err != nil {
 		return nil, err
